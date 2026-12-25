@@ -1,0 +1,76 @@
+
+// "C:\Program Files (x86)\Google\Chrome\Application\chrome.exe" --kiosk --disable-session-crashed-bubble "https://spcsamlip.github.io"
+// https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo
+
+// ==UserScript==
+// @name         공무팀 근무표 자동 로그인 및 알림 닫기
+// @match        *://*/*
+// @grant        none
+// ==/UserScript==
+
+(function() {
+    // 1. 상단 알림 배너 내 3번째 포커스 요소(X 버튼)에 Enter 키 전송
+    let bannerAttempts = 0;
+    const closeBanner = setInterval(function() {
+        bannerAttempts++;
+        const warningBar = document.getElementById('warning-bar-table');
+
+        if (warningBar && warningBar.offsetHeight > 0) {
+            // 배너 안에서 탭(Tab)으로 이동 가능한 요소 목록 추출 (1: 악용사례 신고, 2: 자세히 알아보기, 3: X 버튼)
+            const focusables = Array.from(warningBar.querySelectorAll('a, button, [tabindex]'))
+                .filter(el => el.tabIndex >= 0 && el.offsetParent !== null);
+
+            // 3번째 요소(인덱스 2) 또는 맨 마지막 요소 선택
+            const xBtn = focusables[2] || focusables[focusables.length - 1];
+
+            if (xBtn) {
+                xBtn.focus();
+                // Enter 키 누름/뗌 이벤트 발생
+                ['keydown', 'keypress', 'keyup'].forEach(type => {
+                    xBtn.dispatchEvent(new KeyboardEvent(type, {
+                        key: 'Enter',
+                        code: 'Enter',
+                        keyCode: 13,
+                        which: 13,
+                        bubbles: true,
+                        cancelable: true
+                    }));
+                });
+                xBtn.click();
+            }
+        } else if (warningBar && warningBar.offsetHeight === 0) {
+            clearInterval(closeBanner);
+        }
+
+        if (bannerAttempts > 10) clearInterval(closeBanner);
+    }, 500);
+
+    // 2. 자동 로그인 처리
+    const checkExist = setInterval(function() {
+        if (!document.body || !document.body.innerText.includes('SPC SAMLIP 공무팀')) return;
+
+        const inputs = Array.from(document.querySelectorAll('input')).filter(el => el.type !== 'hidden');
+        const idInput = document.querySelector('input[type="text"], input[placeholder*="아이디"]') || inputs[0];
+        const pwInput = document.querySelector('input[type="password"], input[placeholder*="비밀번호"]') || inputs[1];
+
+        const loginBtn = Array.from(document.querySelectorAll('button, input[type="submit"], input[type="button"], a, div'))
+            .reverse()
+            .find(el => el.innerText && el.innerText.trim() === '로그인');
+
+        if (idInput && pwInput && loginBtn) {
+            idInput.value = 'user';
+            pwInput.value = '12345678';
+
+            idInput.dispatchEvent(new Event('input', { bubbles: true }));
+            idInput.dispatchEvent(new Event('change', { bubbles: true }));
+            pwInput.dispatchEvent(new Event('input', { bubbles: true }));
+            pwInput.dispatchEvent(new Event('change', { bubbles: true }));
+
+            setTimeout(() => {
+                loginBtn.click();
+            }, 300);
+
+            clearInterval(checkExist);
+        }
+    }, 500);
+})();
